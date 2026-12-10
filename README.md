@@ -17,7 +17,7 @@ Open http://localhost:3000. Use `npm run build` for a production build and `npm 
 
 The preview includes a responsive dashboard, folder cards, recent links, URL validation, a save form, duplicate detection, collection creation, basic search, and favorites. Use Ctrl+K or Cmd+K to open search. Use the arrow keys and Enter to open a result.
 
-Example links and collections appear on first load. New links, collections, and favorites are saved in browser local storage. Clearing that storage resets the preview. The clipboard button is subject to browser permission and direct paste is available.
+A new browser workspace starts empty, with only the Unsorted collection. New links, collections, and favorites are saved in browser local storage. Clearing that storage resets the preview. The clipboard button is subject to browser permission and direct paste is available.
 
 The preview uses Next.js App Router, React, TypeScript, Tailwind CSS, Lucide, and locally bundled Space Grotesk and Inter. The folder colors identify collections, the black borders and offset shadows distinguish controls, and the mobile navigation keeps save and search within reach.
 
