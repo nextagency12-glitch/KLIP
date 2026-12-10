@@ -18,24 +18,9 @@ export const defaultPreferences: Preferences = { layout: "list", defaultCollecti
 export type Bookmark = { id: string; url: string; domain: string; title: string; collection: string; createdAt: string; favorite?: boolean; notes?: string; tags?: string[]; progress?: Progress; archivedAt?: string; deletedAt?: string };
 export type Workspace = { collections: Collection[]; links: Bookmark[]; preferences?: Preferences };
 
-const sampleLinks = [
-  ["The Anatomy of a Design System", "https://www.figma.com/resource-library/design-systems/", "design"],
-  ["React: Learn the Fundamentals", "https://react.dev/learn", "coding"],
-  ["A Field Guide to the Web", "https://developer.mozilla.org/en-US/docs/Learn_web_development", "research"],
-  ["freeCodeCamp Video Tutorials", "https://www.youtube.com/@freecodecamp", "watch"],
-  ["Awwwards — Website Inspiration", "https://www.awwwards.com/", "design"],
-  ["Hugging Face", "https://huggingface.co/", "tools"],
-  ["Web Platform Features", "https://web.dev/", "unsorted"],
-  ["Patterns for Building the Web", "https://www.patterns.dev/", "coding"],
-] as const;
-
 export const initialWorkspace: Workspace = {
-  collections: Object.entries(folderStyles).map(([id, style]) => ({ id, name: style.label, style: id as FolderStyle })),
-  links: sampleLinks.map(([title, url, collection], index) => ({
-    id: `sample-${index}`, title, url, collection,
-    domain: new URL(url).hostname.replace(/^www\./, ""),
-    createdAt: new Date(Date.UTC(2026, 11, 9 - index)).toISOString(),
-  })),
+  collections: [{ id: "unsorted", name: "Unsorted", style: "unsorted" }],
+  links: [],
 };
 
 const storageKey = "klip-dashboard-v1";
