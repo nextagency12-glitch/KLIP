@@ -213,14 +213,26 @@ small { color: var(--muted); }
 .auth-page { min-height: 100dvh; display: grid; place-items: center; }
 .auth-panel { width: min(100%, 440px); padding: 24px; box-shadow: 4px 5px 0 var(--ink); }
 .auth-panel h1 { font-size: 34px; letter-spacing: -.055em; line-height: 1.1; margin-bottom: 16px; }
-.auth-panel .action-group { margin: 16px 0 0; }
-.auth-panel .action-group .text-button { white-space: normal; text-align: left; }
+.auth-panel .action-group { margin: 16px 0 0; flex-direction: column; align-items: stretch; }
+.auth-panel .action-group .text-button { white-space: normal; text-align: left; align-self: center; }
 .auth-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.auth-logo { width: 48px; height: 48px; border: 2px solid var(--ink); border-radius: 12px; flex: none; }
-.auth-tagline { font-family: var(--heading); font-weight: 700; font-size: 19px; letter-spacing: -.03em; margin: 0; line-height: 1.15; }
+.auth-logo { width: 40px; height: 40px; border: 2px solid var(--ink); border-radius: 11px; flex: none; }
+.auth-tagline { font-family: var(--heading); font-weight: 700; font-size: 17px; letter-spacing: -.03em; margin: 0; line-height: 1.15; }
 .auth-benefits { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 6px; color: var(--muted); }
 .auth-benefits li { padding-left: 18px; position: relative; }
 .auth-benefits li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 8px; height: 8px; background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 50%; }
+.password-field { position: relative; display: grid; }
+.password-field input { width: 100%; min-height: 46px; padding: 8px 44px 8px 10px; border: 2px solid var(--ink); border-radius: 8px; background: white; }
+.password-toggle { position: absolute; right: 6px; top: 50%; translate: 0 -50%; width: 34px; height: 34px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--muted); cursor: pointer; }
+.password-toggle:hover { background: #f4edda; color: var(--ink); }
+@media (max-width: 480px) {
+  .auth-brand { gap: 8px; margin-bottom: 4px; }
+  .auth-logo { width: 32px; height: 32px; border-radius: 9px; }
+  .auth-tagline { font-size: 15px; }
+  .auth-panel { padding: 20px; }
+  .auth-panel h1 { font-size: 28px; margin-bottom: 12px; }
+  .auth-benefits { margin-bottom: 12px; }
+}
 .cloud-controls { margin: 16px 0; }
 .cloud-controls p { margin-bottom: 8px; overflow-wrap: anywhere; }
 
