@@ -43,7 +43,13 @@ const storageKey = "klip-dashboard-v1";
 export function readSavedWorkspace(): Workspace | null {
   try {
     const stored = localStorage.getItem(storageKey);
-    return stored ? JSON.parse(stored) : null;
+    if (!stored) return null;
+    const saved: Workspace | null = JSON.parse(stored);
+    if (!Array.isArray(saved?.collections) || !Array.isArray(saved?.links)) return null;
+    return {
+      ...saved,
+      collections: saved.collections.map(folder => folder.parent === folder.id ? { ...folder, parent: undefined } : folder),
+    };
   } catch {
     return null;
   }

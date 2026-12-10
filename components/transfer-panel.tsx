@@ -62,7 +62,9 @@ export function TransferPanel({ workspace, disabled, onImport }: {
   async function apply() {
     if (!plan || busy || disabled) return;
     setBusy(true);
-    const message = `Imported ${plan.added} links and created ${plan.newFolders} collections.`;
+    const links = `${plan.added} ${plan.added === 1 ? "link" : "links"}`;
+    const folders = `${plan.newFolders} ${plan.newFolders === 1 ? "collection" : "collections"}`;
+    const message = plan.newFolders ? `Imported ${links} and created ${folders}.` : `Imported ${links}.`;
     try {
       if (await onImport(plan.workspace, message)) {
         setIncoming(null);
