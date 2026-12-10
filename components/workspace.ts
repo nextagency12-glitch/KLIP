@@ -8,9 +8,15 @@ export const folderStyles = {
 } as const;
 
 export type FolderStyle = keyof typeof folderStyles;
-export type Collection = { id: string; name: string; style: FolderStyle };
-export type Bookmark = { id: string; url: string; domain: string; title: string; collection: string; createdAt: string; favorite?: boolean };
-export type Workspace = { collections: Collection[]; links: Bookmark[] };
+export type Collection = { id: string; name: string; style: FolderStyle; description?: string; parent?: string; pinned?: boolean };
+export const progressLabels = { explore: "To explore", progress: "In progress", completed: "Completed" } as const;
+export type Progress = keyof typeof progressLabels;
+export type Layout = "list" | "grid" | "compact";
+export type Preferences = { layout: Layout; defaultCollection: string; openInNewTab: boolean };
+export const defaultPreferences: Preferences = { layout: "list", defaultCollection: "unsorted", openInNewTab: true };
+
+export type Bookmark = { id: string; url: string; domain: string; title: string; collection: string; createdAt: string; favorite?: boolean; notes?: string; tags?: string[]; progress?: Progress; archivedAt?: string; deletedAt?: string };
+export type Workspace = { collections: Collection[]; links: Bookmark[]; preferences?: Preferences };
 
 const sampleLinks = [
   ["The Anatomy of a Design System", "https://www.figma.com/resource-library/design-systems/", "design"],
@@ -34,13 +40,17 @@ export const initialWorkspace: Workspace = {
 
 const storageKey = "klip-dashboard-v1";
 
-export function readWorkspace(): Workspace {
+export function readSavedWorkspace(): Workspace | null {
   try {
     const stored = localStorage.getItem(storageKey);
-    return stored ? JSON.parse(stored) : initialWorkspace;
+    return stored ? JSON.parse(stored) : null;
   } catch {
-    return initialWorkspace;
+    return null;
   }
+}
+
+export function readWorkspace(): Workspace {
+  return readSavedWorkspace() ?? initialWorkspace;
 }
 
 export function writeWorkspace(workspace: Workspace) {
@@ -59,4 +69,21 @@ export function normalizedUrl(raw: string) {
   const url = new URL(raw);
   url.hash = "";
   return url.href;
+}
+
+export function matchesLink(link: Bookmark, query: string, collections: Collection[]) {
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const folder = collections.find(collection => collection.id === link.collection);
+  const text = [link.title, link.url, link.domain, folder?.name, link.notes, ...(link.tags ?? [])].join(" ").toLowerCase();
+  return terms.every(term => text.includes(term));
+}
+
+export function descendants(collections: Collection[], id: string) {
+  const found = new Set([id]);
+  for (const parent of found) {
+    for (const collection of collections) {
+      if (collection.parent === parent) found.add(collection.id);
+    }
+  }
+  return found;
 }

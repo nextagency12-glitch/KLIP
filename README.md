@@ -21,4 +21,27 @@ Example links and collections appear on first load. New links, collections, and 
 
 The preview uses Next.js App Router, React, TypeScript, Tailwind CSS, Lucide, and locally bundled Space Grotesk and Inter. The folder colors identify collections, the black borders and offset shadows distinguish controls, and the mobile navigation keeps save and search within reach.
 
-Supabase, accounts, metadata retrieval, editing and moving bookmarks, advanced collection management, archive/trash, import/export, and PWA support are later phases. The checkpoint has no deployed service.
+The Phase 2 checkpoint had no deployed service. See the current capabilities below.
+
+## Phase 3 workspace
+
+The local workspace adds link editing and details, notes, tags, manual progress, collection nesting, filtered and sorted views, bulk moving, favorites, archive, trash with restore and permanent deletion, and saved list/grid/compact preferences. On mobile, Collections and Profile open screens with a workspace section selector.
+
+Collection deletion can move its links to Unsorted or Trash. Its immediate subfolders move up one level. Link restoration preserves whether a link was previously archived. Phase 2 data is readable with no manual migration.
+
+Settings cover display and link-opening preferences. Phase 4 adds optional cloud accounts.
+
+## Phase 4 setup with Supabase
+
+1. Create or select a Supabase project. Apply `supabase/migrations/202612100001_create_workspaces.sql` to that project with the SQL Editor or linked Supabase CLI.
+2. Copy `.env.example` to `.env.local`. Fill in the project URL and publishable key. Keep service-role keys out of the application.
+3. Enable the Email provider in Supabase Auth. Set the Auth Site URL and allowed redirects to the origins where Klip runs, including `http://localhost:3000` for local testing. For Google, configure the Google provider in Supabase and set `NEXT_PUBLIC_KLIP_GOOGLE_AUTH=true`.
+4. Restart development or rebuild the deployment. Open Settings and select **Sign in to sync**.
+
+Browser mode stays available before sign-in. A new cloud workspace starts empty except for Unsorted. When this browser already has a saved workspace, **Copy browser workspace** is available until the account makes its first cloud save. The copy is explicit and leaves the browser data in place. Use **Refresh from cloud** in Settings to pull changes from another session. A stale revision blocks saves until the latest copy is reloaded. Failed cloud writes keep the previous saved workspace and display an error. Cloud editing requires a connection.
+
+Supabase stores links, folders, tags, and preferences together in a versioned JSONB document with one RLS-protected row per user. This supports atomic changes across the workspace and keeps the existing browser format. Individual searchable database tables and live subscriptions are future work. A workspace is limited to 4 MiB, 10,000 links, and 1,000 collections.
+
+When saving a YouTube video, Klip can suggest its title using YouTube oEmbed. The server only accepts a video ID and requests a fixed provider origin, rejects redirects, and limits response size, time, and upstream requests per process. Other websites and unavailable videos use the editable domain fallback. Preview images, generic page metadata, and PWA support remain future work.
+
+Run `npm test` to verify the migration against embedded PostgreSQL, including cross-account isolation and stale revisions.
