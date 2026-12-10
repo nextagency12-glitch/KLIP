@@ -1,14 +1,18 @@
-import { ArrowUpRight, Folder, House, Inbox, Paperclip, Plus, Search, Star, UserRound } from "lucide-react";
+import { Archive, ArrowUpRight, Clock, Folder, House, Inbox, Paperclip, Plus, Search, Settings2, Star, Trash2, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 
-export type View = "home" | "all" | "collections" | "favorites" | "unsorted";
+export type View = "home" | "all" | "collections" | "favorites" | "unsorted" | "recent" | "archive" | "trash" | "settings";
 
-const navigation = [
+export const navigation = [
   { id: "home", label: "Home", Icon: House },
   { id: "all", label: "All Links", Icon: ArrowUpRight },
   { id: "collections", label: "Collections", Icon: Folder },
   { id: "favorites", label: "Favorites", Icon: Star },
   { id: "unsorted", label: "Unsorted", Icon: Inbox },
+  { id: "recent", label: "Recently Added", Icon: Clock },
+  { id: "archive", label: "Archive", Icon: Archive },
+  { id: "trash", label: "Trash", Icon: Trash2 },
+  { id: "settings", label: "Settings", Icon: Settings2 },
 ] as const;
 
 type Props = {
@@ -33,7 +37,7 @@ export function AppShell({ view, go, onAdd, onSearch, onProfile, children }: Pro
           </button>
         ))}</nav>
         <button className="workspace-profile" onClick={onProfile}>
-          <span className="avatar"><UserRound size={18} /></span><span><strong>Personal workspace</strong><small>Local preview</small></span>
+          <span className="avatar"><UserRound size={18} /></span><span><strong>Personal workspace</strong><small>Local storage</small></span>
         </button>
       </aside>
       <div className="workspace">
