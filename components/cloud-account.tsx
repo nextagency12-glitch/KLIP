@@ -107,7 +107,16 @@ function AuthForm({ mode, changeMode, onClose }: {
 
   return <main className="content auth-page">
     <section className="settings-form auth-panel">
+      <div className="auth-brand">
+        <img className="auth-logo" src="/icons/klip-192.png" alt="" />
+        <p className="auth-tagline">Save now. Find anytime.</p>
+      </div>
       <h1>{titles[mode]}</h1>
+      {(mode === "sign-in" || mode === "register") && <ul className="auth-benefits">
+        <li>Your links sync across devices</li>
+        <li>One private workspace per account</li>
+        <li>Backed up in the cloud</li>
+      </ul>}
       <form className="dialog-form" onSubmit={submit}>
         <fieldset className="dialog-form" disabled={busy}>
           {mode !== "reset" && <><label htmlFor="auth-email">Email</label><input id="auth-email" name="email" type="email" required autoComplete="email" /></>}
