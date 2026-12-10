@@ -1,0 +1,1 @@
+{"$schema":"./node_modules/wrangler/config-schema.json","assets":{"binding":"ASSETS","directory":".open-next/assets"},"compatibility_date":"2026-12-10","compatibility_flags":["nodejs_compat"],"main":".open-next/worker.js","name":"klip","observability":{"enabled":true},"upload_source_maps":true}
