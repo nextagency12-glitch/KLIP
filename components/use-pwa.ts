@@ -6,6 +6,7 @@ type InstallEvent = Event & { prompt: () => Promise<{ outcome: "accepted" | "dis
 export function usePwa() {
   const [offline, setOffline] = useState(false);
   const [install, setInstall] = useState<InstallEvent>();
+  const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
     function updateConnection() { setOffline(!navigator.onLine); }
@@ -13,12 +14,16 @@ export function usePwa() {
       event.preventDefault();
       setInstall(event as InstallEvent);
     }
-    function installed() { setInstall(undefined); }
+    function onInstalled() {
+      setInstall(undefined);
+      setIsInstalled(true);
+    }
     updateConnection();
+    if (window.matchMedia("(display-mode: standalone)").matches || (window.navigator as Navigator & { standalone?: boolean }).standalone) setIsInstalled(true);
     window.addEventListener("online", updateConnection);
     window.addEventListener("offline", updateConnection);
     window.addEventListener("beforeinstallprompt", onInstall);
-    window.addEventListener("appinstalled", installed);
+    window.addEventListener("appinstalled", onInstalled);
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {
         // Browsers can disable service workers and still use the app online.
@@ -28,11 +33,11 @@ export function usePwa() {
       window.removeEventListener("online", updateConnection);
       window.removeEventListener("offline", updateConnection);
       window.removeEventListener("beforeinstallprompt", onInstall);
-      window.removeEventListener("appinstalled", installed);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
-  return { offline, install: install ? async () => {
+  return { offline, installed: isInstalled, install: install ? async () => {
     setInstall(undefined);
     try { await install.prompt(); } catch { /* The browser may close its prompt. */ }
   } : undefined };

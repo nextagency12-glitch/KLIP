@@ -202,7 +202,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
     </section>
   </main>;
 
-  return <AppShell cloud={Boolean(cloudUser)} view={view} go={go} onAdd={() => add()} onSearch={() => setOverlay("search")} onProfile={() => go("settings")}>
+  return <AppShell cloud={Boolean(cloudUser)} view={view} go={go} onAdd={() => add()} onSearch={() => setOverlay("search")} onProfile={() => go("settings")} onInstall={pwa.install} installed={pwa.installed}>
     {pwa.offline && <p className="offline-banner" role="status">{cloudUser ? "You’re offline. Cloud changes need a connection." : "You’re offline. Changes are saved in this browser."}</p>}
     {saving && <p className="cloud-controls" role="status">Saving to cloud…</p>}
     {conflict && <div className="cloud-controls">

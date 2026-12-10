@@ -1,5 +1,5 @@
-import { Archive, ArrowUpRight, Clock, Folder, House, Inbox, Paperclip, Plus, Search, Settings2, Star, Trash2, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { Archive, ArrowUpRight, Clock, Download, Folder, House, Inbox, Plus, Search, Settings2, Star, Trash2, UserRound } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 export type View = "home" | "all" | "collections" | "favorites" | "unsorted" | "recent" | "archive" | "trash" | "settings";
 
@@ -22,11 +22,24 @@ type Props = {
   onAdd: () => void;
   onSearch: () => void;
   onProfile: () => void;
+  onInstall?: () => void;
+  installed?: boolean;
   children: ReactNode;
 };
 
-export function AppShell({ cloud, view, go, onAdd, onSearch, onProfile, children }: Props) {
-  const brand = <button className="brand" onClick={() => go("home")} aria-label="Klip home"><span><Paperclip size={24} /></span>Klip.</button>;
+export function AppShell({ cloud, view, go, onAdd, onSearch, onProfile, onInstall, installed, children }: Props) {
+  const [showHint, setShowHint] = useState(false);
+  const [hintKind, setHintKind] = useState<"ios" | "other">("other");
+  const brand = <button className="brand" onClick={() => go("home")} aria-label="Klip home"><span><img className="brand-mark" src="/icons/klip-192.png" alt="" /></span>Klip.</button>;
+  function handleInstall() {
+    if (onInstall) {
+      setShowHint(false);
+      onInstall();
+      return;
+    }
+    setHintKind(/iphone|ipad|ipod/i.test(navigator.userAgent) ? "ios" : "other");
+    setShowHint(true);
+  }
   return (
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
@@ -48,6 +61,18 @@ export function AppShell({ cloud, view, go, onAdd, onSearch, onProfile, children
           <div className="mobile-brand">{brand}</div>
           <div className="toolbar">
             <button className="search-trigger" onClick={onSearch} aria-keyshortcuts="Control+K Meta+K"><Search size={19} /><span>Search your links</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+            {!installed && (
+              <span className="install-wrap">
+                <button className="button install-button" onClick={handleInstall}><Download size={19} /> <span>Install Klip</span></button>
+                {showHint && (
+                  <span className="install-hint" role="status">
+                    <strong>Install Klip</strong>
+                    <span>{hintKind === "ios" ? "On iPhone or iPad, tap Share, then Add to Home Screen." : "Open your browser menu, then choose Install app or Add to Home screen."}</span>
+                    <button className="text-button" onClick={() => setShowHint(false)}>Close</button>
+                  </span>
+                )}
+              </span>
+            )}
             <button className="button primary desktop-add" onClick={onAdd}><Plus size={19} /> Add link</button>
             <button className="avatar" aria-label="Workspace settings" onClick={onProfile}><UserRound size={18} /></button>
           </div>
