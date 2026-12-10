@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { Eye, EyeOff } from "lucide-react";
 import { Dashboard } from "./dashboard";
 import { supabase } from "./cloud-workspace";
 
@@ -49,6 +50,7 @@ function AuthForm({ mode, changeMode, onClose }: {
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -120,17 +122,17 @@ function AuthForm({ mode, changeMode, onClose }: {
       <form className="dialog-form" onSubmit={submit}>
         <fieldset className="dialog-form" disabled={busy}>
           {mode !== "reset" && <><label htmlFor="auth-email">Email</label><input id="auth-email" name="email" type="email" required autoComplete="email" /></>}
-          {mode !== "forgot" && <><label htmlFor="auth-password">Password</label><input id="auth-password" name="password" type="password" required minLength={mode === "sign-in" ? undefined : 8} autoComplete={mode === "sign-in" ? "current-password" : "new-password"} /></>}
+          {mode !== "forgot" && <><label htmlFor="auth-password">Password</label><div className="password-field"><input id="auth-password" name="password" type={showPassword ? "text" : "password"} required minLength={mode === "sign-in" ? undefined : 8} autoComplete={mode === "sign-in" ? "current-password" : "new-password"} /><button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"} disabled={busy}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></>}
           <button className="button primary form-action">{mode === "forgot" ? "Send reset email" : mode === "reset" ? "Save password" : titles[mode]}</button>
         </fieldset>
       </form>
       {message && <p className={error ? "error" : undefined} role={error ? "alert" : "status"}>{message}</p>}
       <div className="action-group">
         {mode === "sign-in" ? <>
-          <button className="text-button" onClick={() => go("register")} disabled={busy}>Create an account</button>
-          <button className="text-button" onClick={() => go("forgot")} disabled={busy}>Forgot password?</button>
+          <button className="button" onClick={() => go("register")} disabled={busy}>Create an account</button>
+          <button className="button" onClick={() => go("forgot")} disabled={busy}>Forgot password?</button>
           {process.env.NEXT_PUBLIC_KLIP_GOOGLE_AUTH === "true" && <button className="button" onClick={google} disabled={busy}>Continue with Google</button>}
-        </> : mode !== "reset" && <button className="text-button" onClick={() => go("sign-in")} disabled={busy}>Back to sign in</button>}
+        </> : mode !== "reset" && <button className="button" onClick={() => go("sign-in")} disabled={busy}>Back to sign in</button>}
         <button className="text-button" onClick={onClose} disabled={busy}>{mode === "reset" ? "Cancel reset" : "Back to browser workspace"}</button>
       </div>
     </section>
