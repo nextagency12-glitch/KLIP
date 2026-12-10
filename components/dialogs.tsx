@@ -116,7 +116,7 @@ export function CollectionForm({ collections, existing, initialParent, onSave }:
     if (busy) return;
     const trimmedName = name.trim();
     if (!trimmedName) return setError("Enter a collection name.");
-    if (collections.some(item => item.id !== existing?.id && item.name.toLowerCase() === trimmedName.toLowerCase())) return setError("A collection already uses that name.");
+    if (collections.some(item => item.id !== existing?.id && (item.parent ?? "") === parent && item.name.toLowerCase() === trimmedName.toLowerCase())) return setError("This folder already contains a collection with that name.");
     setBusy(true);
     try {
       await onSave({ ...existing, id: existing?.id ?? crypto.randomUUID(), name: trimmedName, style, description: description.trim(), parent: parent || undefined });
