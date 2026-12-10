@@ -6,7 +6,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Klip. — Personal link organizer",
   description: "Save and organize links you want to find again.",
-  icons: { apple: "/icons/klip-192.png" },
+  icons: {
+    icon: "/icons/klip-192.png",
+    shortcut: "/favicon.ico",
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#f9f7f0" };
