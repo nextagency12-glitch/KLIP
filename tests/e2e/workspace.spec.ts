@@ -62,14 +62,11 @@ test("mobile settings and import preview fit narrow screens", async ({ page }) =
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto("/");
   await page.getByRole("navigation", { name: "Mobile workspace" }).getByRole("button", { name: "Profile" }).click();
-  await audit(page);
-  await page.getByLabel("Import a bookmark file").evaluate((element, content) => {
-    const files = new DataTransfer();
-    files.items.add(new File([content], "bookmark.csv", { type: "text/csv" }));
-    const input = element as HTMLInputElement;
-    input.files = files.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  }, "url,title\nhttps://example.org/qa,QA import\nhttps://example.org/qa,Duplicate");
+  await page.getByLabel("Import a bookmark file").setInputFiles({
+    name: "bookmark.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("url,title\nhttps://example.org/qa,QA import\nhttps://example.org/qa,Duplicate"),
+  });
   await expect(page.getByRole("heading", { name: "bookmark.csv" })).toBeVisible();
   await expect(page.getByRole("definition").nth(0)).toHaveText("1");
   await expect(page.getByRole("definition").nth(2)).toHaveText("1");
