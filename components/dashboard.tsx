@@ -78,7 +78,9 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
     setSort("recent");
     setBulk(false);
     setSelection([]);
-    window.scrollTo(0, 0);
+    setDestination("unsorted");
+    window.scrollTo({ top: 0, behavior: "instant" });
+    document.getElementById("main")?.focus({ preventScroll: true });
   }
   function openFolder(id: string) {
     go(id === "unsorted" ? "unsorted" : "collections");
@@ -110,8 +112,10 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
     document.getElementById("quick-url")?.focus();
   }
   async function favorite(id: string) {
+    const favorite = !workspace.links.find(link => link.id === id)?.favorite;
     try {
-      await commit({ ...workspace, links: workspace.links.map(link => link.id === id ? { ...link, favorite: !link.favorite } : link) });
+      await commit({ ...workspace, links: workspace.links.map(link => link.id === id ? { ...link, favorite } : link) });
+      setNotice(favorite ? "Added to favorites." : "Removed from favorites.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save changes.");
     }
@@ -150,6 +154,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
       return true;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not save changes.");
+      setOverlay(null);
       return false;
     }
   }
@@ -226,7 +231,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
         </div>
       </section>
     ) : <div className="page-heading">
-      {selectedFolder && <button className="text-button" onClick={() => parentFolder ? openFolder(parentFolder.id) : go("collections")}><ArrowLeft size={17} /> {parentFolder?.name ?? "All collections"}</button>}
+      {selectedFolder && <button className="text-button collection-back" onClick={() => parentFolder ? openFolder(parentFolder.id) : go("collections")}><ArrowLeft size={17} /> {parentFolder?.name ?? "All collections"}</button>}
       <div className="section-heading workspace-heading">
         <h1>{title}</h1>
         {showFolders && <button className="button" onClick={newCollection}><Plus size={17} /> New collection</button>}
@@ -245,7 +250,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
     {view !== "home" && !selectedFolder && <label className="mobile-sections">Workspace section<select value={view} onChange={event => go(event.target.value as View)}>{navigation.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>}
     {view === "settings" && <>
       <Settings cloud={Boolean(cloudUser)} preferences={preferences} collections={collections} save={updated => save({ ...workspace, preferences: updated }, "Preferences saved.")} />
-      <section className="cloud-controls" aria-label="Account">
+      {(cloudUser || onSignIn) && <section className="cloud-controls" aria-label="Account">
         {cloudUser ? <>
           <p>Signed in as <strong>{cloudUser.email}</strong></p>
           <div className="action-group">
@@ -253,7 +258,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
             <button className="button" disabled={saving} onClick={() => onSignOut?.().catch(() => setNotice("Could not sign out."))}>Sign out</button>
           </div>
         </> : onSignIn && <button className="button primary" onClick={onSignIn}>Sign in to sync</button>}
-      </section>
+      </section>}
       {pwa.install && <button className="button" onClick={pwa.install}>Install Klip</button>}
       <TransferPanel workspace={workspace} disabled={saving || conflict || Boolean(cloudUser && pwa.offline)} onImport={save} />
     </>}
@@ -286,13 +291,13 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
         <div className="action-group">
           <select aria-label="Destination collection" value={destination} onChange={event => setDestination(event.target.value)}>{collections.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>
           <button className="button primary" disabled={!visibleSelection.length} onClick={async () => {
-            if (await save({ ...workspace, links: links.map(link => visibleSelection.includes(link.id) ? { ...link, collection: destination } : link) }, `${visibleSelection.length} links moved.`)) {
+            if (await save({ ...workspace, links: links.map(link => visibleSelection.includes(link.id) ? { ...link, collection: destination } : link) }, visibleSelection.length === 1 ? "1 link moved." : `${visibleSelection.length} links moved.`)) {
               setSelection([]);
               setBulk(false);
             }
           }}>Move selected</button>
         </div>
-      </div> : <BookmarkList links={visibleLinks} collections={collections} onFavorite={favorite} onDetails={details} layout={view === "home" ? "list" : preferences.layout} openInNewTab={preferences.openInNewTab} />}
+      </div> : <BookmarkList links={visibleLinks} collections={collections} onFavorite={favorite} onDetails={details} emptyMessage={query.trim() || progress ? "No links match these filters." : undefined} layout={view === "home" ? "list" : preferences.layout} openInNewTab={preferences.openInNewTab} />}
     </section>}
 
     {overlay === "link" && <Modal title={selectedLink ? "Edit link" : "Save a link"} onClose={() => setOverlay(null)}><LinkForm initialUrl={draft} collection={selectedFolder?.id ?? preferences.defaultCollection} collections={collections} links={links} bookmark={selectedLink} onSave={async bookmark => {
@@ -308,10 +313,13 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
       setNotice(editingFolder ? "Collection updated." : "Collection created.");
     }} /></Modal>}
     {overlay === "folder-delete" && <Modal title="Delete collection?" onClose={() => setOverlay(null)}>
-      <p>Subfolders move to the parent when this collection is removed.</p>
+      <p>{parentFolder ? "Subfolders move up to the parent collection." : "Subfolders move to the top level."} Choose what happens to the links in this collection.</p>
       <label className="check"><input type="radio" name="folder-delete" checked={folderDeleteMode === "unsorted"} onChange={() => setFolderDeleteMode("unsorted")} /> Move links to Unsorted</label>
       <label className="check"><input type="radio" name="folder-delete" checked={folderDeleteMode === "trash"} onChange={() => setFolderDeleteMode("trash")} /> Move links to Trash</label>
-      <button className="button danger" onClick={deleteCollection}>Delete collection</button>
+      <div className="action-group confirm-actions">
+        <button className="button" onClick={() => setOverlay(null)}>Cancel</button>
+        <button className="button danger" disabled={saving} onClick={deleteCollection}>Delete collection</button>
+      </div>
     </Modal>}
     {overlay === "search" && <Modal title="Search links" onClose={() => setOverlay(null)}><SearchLinks links={links.filter(link => !link.deletedAt)} collections={collections} openInNewTab={preferences.openInNewTab} /></Modal>}
     {overlay === "details" && selectedLink && <Modal title={selectedLink.title} onClose={() => setOverlay(null)}>
@@ -319,7 +327,15 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
         edit={() => { setDraft(""); setOverlay("link"); }}
         copy={async () => {
           try { await navigator.clipboard.writeText(selectedLink.url); setOverlay(null); setNotice("URL copied."); }
-          catch { setOverlay(null); setNotice("Clipboard is unavailable. Open the link to copy its URL."); }
+          catch {
+            const input = document.getElementById("detail-url");
+            if (input instanceof HTMLInputElement) {
+              input.focus();
+              input.select();
+            }
+            return false;
+          }
+          return true;
         }}
         archive={() => updateSelectedLink({ archivedAt: selectedLink.archivedAt ? undefined : new Date().toISOString() }, selectedLink.archivedAt ? "Link unarchived." : "Link archived.")}
         remove={() => selectedLink.deletedAt ? setOverlay("confirm") : updateSelectedLink({ deletedAt: new Date().toISOString() }, "Link moved to trash.")}
@@ -327,7 +343,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
       />
     </Modal>}
     {overlay === "confirm" && <Modal title={selectedLink ? "Permanently delete this link?" : "Empty trash?"} onClose={() => setOverlay(null)}>
-      <p>This removes {selectedLink ? "the selected link" : "all links in Trash"} permanently.</p>
+      <p>{selectedLink ? "This link will be permanently deleted." : "All links in Trash will be permanently deleted."}</p>
       <div className="action-group confirm-actions">
         <button className="button" onClick={() => setOverlay(null)}>Cancel</button>
         <button className="button danger" onClick={() => save({ ...workspace, links: links.filter(link => selectedLink ? link.id !== selectedLink.id : !link.deletedAt) }, selectedLink ? "Link deleted." : "Trash emptied.")}>Delete permanently</button>

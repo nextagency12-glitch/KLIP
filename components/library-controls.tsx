@@ -9,13 +9,16 @@ export function LinkDetails({ link, collection, openInNewTab, edit, copy, archiv
   collection?: Collection;
   openInNewTab: boolean;
   edit: () => void;
-  copy: () => void;
+  copy: () => Promise<boolean>;
   archive: () => void;
   remove: () => void;
   restore: () => void;
 }) {
+  const [copyFailed, setCopyFailed] = useState(false);
   return <div className="detail">
-    <p className="detail-url">{link.url}</p>
+    <label className="detail-url-label" htmlFor="detail-url">URL</label>
+    <input className="detail-url" id="detail-url" value={link.url} readOnly />
+    {copyFailed && <p role="status">Automatic copy was unavailable. Copy the selected URL manually.</p>}
     <p>{collection?.name ?? "Unsorted"} · {progressLabels[link.progress ?? "explore"]}</p>
     {Boolean(link.tags?.length) && <ul className="tags" aria-label="Tags">{link.tags?.map(tag => <li key={tag}>{tag}</li>)}</ul>}
     {link.notes && <div className="detail-notes"><strong>Notes</strong><p>{link.notes}</p></div>}
@@ -25,7 +28,7 @@ export function LinkDetails({ link, collection, openInNewTab, edit, copy, archiv
         <button className="button danger" onClick={remove}>Delete permanently</button>
       </> : <>
         <a className="button primary" href={link.url} target={openInNewTab ? "_blank" : "_self"} rel="noopener noreferrer"><ArrowUpRight size={18} /> Open link</a>
-        <button className="button" onClick={copy}><Clipboard size={17} /> Copy URL</button>
+        <button className="button" onClick={async () => { if (!await copy()) setCopyFailed(true); }}><Clipboard size={17} /> Copy URL</button>
         <button className="button" onClick={edit}><Pencil size={16} /> Edit link</button>
         <button className="button" onClick={archive}>{link.archivedAt ? "Unarchive" : "Archive"}</button>
         <button className="button danger" onClick={remove}>Move to trash</button>
