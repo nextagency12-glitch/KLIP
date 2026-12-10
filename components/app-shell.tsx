@@ -29,6 +29,7 @@ export function AppShell({ cloud, view, go, onAdd, onSearch, onProfile, children
   const brand = <button className="brand" onClick={() => go("home")} aria-label="Klip home"><span><Paperclip size={24} /></span>Klip.</button>;
   return (
     <div className="shell">
+      <a className="skip-link" href="#main">Skip to content</a>
       <aside className="sidebar">
         {brand}
         <p className="nav-caption">Workspace</p>
@@ -46,12 +47,12 @@ export function AppShell({ cloud, view, go, onAdd, onSearch, onProfile, children
           <span className="top-location">{navigation.find(item => item.id === view)?.label}</span>
           <div className="mobile-brand">{brand}</div>
           <div className="toolbar">
-            <button className="search-trigger" onClick={onSearch} aria-label="Search links"><Search size={19} /><span>Search your links</span><kbd>Ctrl K</kbd></button>
+            <button className="search-trigger" onClick={onSearch} aria-keyshortcuts="Control+K Meta+K"><Search size={19} /><span>Search your links</span><kbd aria-hidden="true">Ctrl K</kbd></button>
             <button className="button primary desktop-add" onClick={onAdd}><Plus size={19} /> Add link</button>
             <button className="avatar" aria-label="Workspace profile" onClick={onProfile}><UserRound size={18} /></button>
           </div>
         </header>
-        <main id="main" className="content">{children}</main>
+        <main id="main" tabIndex={-1} className="content">{children}</main>
       </div>
       <nav className="bottom-nav" aria-label="Mobile workspace">
         <button onClick={() => go("home")} aria-current={view === "home" ? "page" : undefined}><House size={21} /> Home</button>

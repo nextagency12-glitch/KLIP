@@ -4,7 +4,7 @@ Klip is a personal workspace for saving and organizing links.
 
 ## Run the design preview
 
-Prerequisites are Node.js 20.9 or later and npm.
+Prerequisites are Node.js 22 or later and npm.
 
 ```sh
 npm ci
@@ -53,3 +53,20 @@ Open **Settings → Import and export** to download Klip JSON, CSV, or browser b
 In a production build on HTTPS or localhost, Klip installs a service worker to cache the app shell. After the first successful online visit, browser-mode links and collections remain available offline. Opening external websites and saving cloud workspaces still require a connection. Supabase requests and personal workspace data are outside the service worker cache. Use **Install Klip** in Settings if supported, or use your browser’s install menu.
 
 Operating systems and browsers that support Web Share Target can send URLs to the installed app. Shared links open the save form for confirmation. Manual paste remains available. Use Ctrl+K or Cmd+K to search and Alt+N to open the save form.
+
+## Phase 6 quality assurance
+
+Run the production build and automated checks from a checkout without cloud configuration when testing the local workspace.
+
+```sh
+npm ci
+npx playwright install --with-deps chromium firefox webkit
+npm run build
+npm run typecheck
+npm test
+npm run test:e2e
+```
+
+The browser suite checks keyboard navigation and focus, axe accessibility results on Home, Search, and Settings, bookmark archive and restore, and the import preview at 320 px. The service-worker offline test runs in Chromium. Select an engine with `npm run test:e2e -- --project=chromium`. The database test uses embedded PostgreSQL.
+
+Cloud release verification requires a configured staging Supabase project and two test accounts. Verify sign-in, password reset, cross-account isolation, refresh on a second device, and a rejected stale write. Test PWA installation and sharing from the system share sheet on a compatible physical device.
