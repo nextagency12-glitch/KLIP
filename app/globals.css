@@ -216,3 +216,14 @@ small { color: var(--muted); }
 .auth-panel .action-group .text-button { white-space: normal; text-align: left; }
 .cloud-controls { margin: 16px 0; }
 .cloud-controls p { margin-bottom: 8px; overflow-wrap: anywhere; }
+
+.transfer-panel { display: grid; gap: 12px; margin-top: 20px; }
+.transfer-panel h2 { font-size: 22px; }
+.transfer-panel .action-group { margin: 0; }
+.transfer-file { display: inline-flex; gap: 8px; align-items: center; font-weight: 680; }
+.transfer-panel input[type="file"] { max-width: 100%; padding-block: 8px; }
+.import-preview { border-top: 1px solid #d6d0c1; padding-top: 12px; overflow-wrap: anywhere; }
+.import-preview h3 { font-weight: 700; }
+.import-preview dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.import-preview dd { font-weight: 700; }
+.offline-banner { border: 2px solid var(--ink); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; background: #fff0a3; }

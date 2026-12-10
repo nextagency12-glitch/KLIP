@@ -42,6 +42,14 @@ Browser mode stays available before sign-in. A new cloud workspace starts empty 
 
 Supabase stores links, folders, tags, and preferences together in a versioned JSONB document with one RLS-protected row per user. This supports atomic changes across the workspace and keeps the existing browser format. Individual searchable database tables and live subscriptions are future work. A workspace is limited to 4 MiB, 10,000 links, and 1,000 collections.
 
-When saving a YouTube video, Klip can suggest its title using YouTube oEmbed. The server only accepts a video ID and requests a fixed provider origin, rejects redirects, and limits response size, time, and upstream requests per process. Other websites and unavailable videos use the editable domain fallback. Preview images, generic page metadata, and PWA support remain future work.
+When saving a YouTube video, Klip can suggest its title using YouTube oEmbed. The server only accepts a video ID and requests a fixed provider origin, rejects redirects, and limits response size, time, and upstream requests per process. Other websites and unavailable videos use the editable domain fallback. Preview images and generic page metadata remain future work.
 
 Run `npm test` to verify the migration against embedded PostgreSQL, including cross-account isolation and stale revisions.
+
+## Phase 5 portability and PWA
+
+Open **Settings → Import and export** to download Klip JSON, CSV, or browser bookmark HTML. JSON exports folder settings, link notes, tags, and progress. CSV keeps the folder path for each link and also exports notes, tags, favorites, and progress. HTML is intended for browser bookmark managers and keeps titles, URLs, and nested folder names. Trash is excluded from export. Imports merge into your current workspace, leave preferences in place, and skip duplicate URLs and invalid records. Preview counts appear before any change. The import file limit is 8 MiB.
+
+In a production build on HTTPS or localhost, Klip installs a service worker to cache the app shell. After the first successful online visit, browser-mode links and collections remain available offline. Opening external websites and saving cloud workspaces still require a connection. Supabase requests and personal workspace data are outside the service worker cache. Use **Install Klip** in Settings if supported, or use your browser’s install menu.
+
+Operating systems and browsers that support Web Share Target can send URLs to the installed app. Shared links open the save form for confirmation. Manual paste remains available. Use Ctrl+K or Cmd+K to search and Alt+N to open the save form.

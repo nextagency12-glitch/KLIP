@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { useWorkspace } from "./use-workspace";
+import { takeSharedLink, usePwa } from "./use-pwa";
+import { TransferPanel } from "./transfer-panel";
 import { ArrowLeft, ArrowRight, Clipboard, Link2, Paperclip, Plus } from "lucide-react";
 import { AppShell, navigation, type View } from "./app-shell";
 import { BookmarkList, CollectionGrid } from "./cards";
@@ -18,6 +20,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
   onSignOut?: () => Promise<void>;
 }) {
   const { workspace, commit, loadState, saving, conflict, reload, importable } = useWorkspace(cloudUser?.id);
+  const pwa = usePwa();
   const [view, setView] = useState<View>("home");
   const [folderId, setFolderId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
@@ -36,6 +39,16 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    const shared = takeSharedLink();
+    if (shared) {
+      setDraft(shared);
+      setOverlay("link");
+    } else if (shared === null) {
+      setNotice("This share did not contain an HTTP or HTTPS link.");
+    }
+  }, []);
+
+  useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 3200);
     return () => window.clearTimeout(timer);
@@ -45,6 +58,12 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && (!overlay || overlay === "search")) {
         event.preventDefault();
         setOverlay("search");
+      } else if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyN" && !overlay &&
+        !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches("input, textarea, select")))) {
+        event.preventDefault();
+        setLinkId(undefined);
+        setDraft("");
+        setOverlay("link");
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -168,7 +187,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
     <section className="settings-form auth-panel">
       <h1>Cloud workspace</h1>
       {loadState === "loading" ? <p role="status">Loading your workspace…</p> : <>
-        <p className="error" role="alert">Could not load your workspace.</p>
+        <p className="error" role="alert">{pwa.offline ? "Connect to the internet to load your cloud workspace." : "Could not load your workspace."}</p>
         <div className="action-group">
           <button className="button primary" onClick={reload}>Try again</button>
           <button className="button" onClick={() => onSignOut?.().catch(() => setNotice("Could not sign out."))}>Sign out</button>
@@ -179,6 +198,7 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
   </main>;
 
   return <AppShell cloud={Boolean(cloudUser)} view={view} go={go} onAdd={() => add()} onSearch={() => setOverlay("search")} onProfile={() => go("settings")}>
+    {pwa.offline && <p className="offline-banner" role="status">{cloudUser ? "You’re offline. Cloud changes need a connection." : "You’re offline. Changes are saved in this browser."}</p>}
     {saving && <p className="cloud-controls" role="status">Saving to cloud…</p>}
     {conflict && <div className="cloud-controls">
       <p role="alert">This workspace changed on another device.</p>
@@ -234,6 +254,8 @@ export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
           </div>
         </> : onSignIn && <button className="button primary" onClick={onSignIn}>Sign in to sync</button>}
       </section>
+      {pwa.install && <button className="button" onClick={pwa.install}>Install Klip</button>}
+      <TransferPanel workspace={workspace} disabled={saving || conflict || Boolean(cloudUser && pwa.offline)} onImport={save} />
     </>}
 
     {(showFolders || childFolders.length > 0) && <section className="dashboard-section" aria-label={showFolders ? "My collections" : "Subfolders"}>
