@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, Link2, Search, X } from "lucide-react";
 import { folderStyles, descendants, matchesLink, normalizedUrl, parseLink, progressLabels, type Bookmark, type Collection, type FolderStyle, type Progress } from "./workspace";
 import { folderIcons } from "./cards";
@@ -8,13 +8,24 @@ import { getYouTubeVideoId } from "./youtube";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
+    const previous = document.activeElement;
     dialog?.showModal();
-    return () => dialog?.close();
+    dialog?.querySelector<HTMLElement>("[data-dialog-focus]")?.focus();
+    return () => {
+      dialog?.close();
+      queueMicrotask(() => {
+        if (previous instanceof HTMLElement && previous.isConnected &&
+          !document.querySelector("dialog[open]") && document.activeElement === document.body) {
+          previous.focus();
+        }
+      });
+    };
   }, []);
-  return <dialog ref={ref} className="modal" aria-labelledby="modal-title" onCancel={onClose}>
-    <div className="modal-header"><h2 id="modal-title">{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={21} /></button></div>
+  return <dialog ref={ref} className="modal" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onClose(); }}>
+    <div className="modal-header"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={21} /></button></div>
     {children}
   </dialog>;
 }
@@ -82,14 +93,14 @@ export function LinkForm({ initialUrl, collection, collections, links, bookmark,
 
   return <form className="dialog-form" onSubmit={submit} noValidate>
     <label htmlFor="save-url">URL</label>
-    <input id="save-url" autoFocus={!initialUrl} type="url" inputMode="url" value={raw} onChange={event => { setRaw(event.target.value); setAllowCopy(false); setError(""); }} placeholder="https://example.com" aria-invalid={Boolean(error) && !parsed} />
+    <input id="save-url" data-dialog-focus={initialUrl ? undefined : ""} type="url" inputMode="url" value={raw} onChange={event => { setRaw(event.target.value); setAllowCopy(false); setError(""); }} placeholder="https://example.com" aria-invalid={Boolean(error) && !parsed} />
     {duplicate && <div className="duplicate">
       Already saved in {collections.find(item => item.id === duplicate.collection)?.name ?? "Unsorted"}.
       {" "}<a href={duplicate.url} target="_blank" rel="noopener noreferrer">Open existing link</a>
       <label><input type="checkbox" checked={allowCopy} onChange={event => setAllowCopy(event.target.checked)} /> Save a copy</label>
     </div>}
     <label htmlFor="save-title">Title <small>(optional)</small></label>
-    <input id="save-title" autoFocus={Boolean(initialUrl)} value={title} onChange={event => setTitle(event.target.value)} placeholder={suggestedTitle ?? parsed?.domain ?? "Give this link a name"} maxLength={160} />
+    <input id="save-title" data-dialog-focus={initialUrl ? "" : undefined} value={title} onChange={event => setTitle(event.target.value)} placeholder={suggestedTitle ?? parsed?.domain ?? "Give this link a name"} maxLength={160} />
     <label htmlFor="save-collection">Collection</label>
     <select id="save-collection" value={target} onChange={event => setTarget(event.target.value)}>{collections.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
     <label htmlFor="save-tags">Tags <small>(comma separated)</small></label>
@@ -128,7 +139,7 @@ export function CollectionForm({ collections, existing, initialParent, onSave }:
   }
   return <form className="dialog-form" onSubmit={submit}>
     <label htmlFor="folder-name">Name</label>
-    <input id="folder-name" autoFocus value={name} onChange={event => { setName(event.target.value); setError(""); }} maxLength={50} placeholder="e.g. Weekend recipes" />
+    <input id="folder-name" data-dialog-focus value={name} onChange={event => { setName(event.target.value); setError(""); }} maxLength={50} placeholder="e.g. Weekend recipes" />
     <label htmlFor="folder-description">Description</label>
     <textarea id="folder-description" maxLength={400} rows={2} value={description} onChange={event => setDescription(event.target.value)} />
     <label htmlFor="folder-parent">Parent collection</label>
@@ -149,19 +160,42 @@ export function CollectionForm({ collections, existing, initialParent, onSave }:
 
 export function SearchLinks({ links, collections, openInNewTab }: { links: Bookmark[]; collections: Collection[]; openInNewTab: boolean }) {
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(-1);
+  const resultId = useId();
   const matches = links.filter(link => matchesLink(link, query, collections)).slice(0, 8);
   const target = openInNewTab ? "_blank" : "_self";
+  const current = matches[active];
 
   return <div className="search-dialog">
-    <div className="search-field"><Search size={20} /><input autoFocus aria-label="Search saved links" placeholder="Search by title, URL, or collection…" value={query} onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={event => {
-      if (!matches.length) return;
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        setActive((active + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
-      }
-      if (event.key === "Enter") window.open(matches[active].url, target, openInNewTab ? "noopener,noreferrer" : undefined);
-    }} /></div>
-    {matches.length === 0 ? <p className="empty">No matching links.</p> : <ul className="search-results">{matches.map((link, index) => <li key={link.id}><a className={active === index ? "highlight" : ""} href={link.url} target={target} rel="noopener noreferrer"><span><strong>{link.title}</strong><small>{link.domain}</small></span><ArrowUpRight size={18} /></a></li>)}</ul>}
+    <div className="search-field">
+      <Search size={20} aria-hidden="true" />
+      <input data-dialog-focus role="combobox" aria-label="Search saved links"
+        aria-autocomplete="list" aria-expanded={matches.length > 0} aria-controls={resultId}
+        aria-activedescendant={current ? `${resultId}-${active}` : undefined}
+        placeholder="Search by title, URL, or collection…" value={query}
+        onChange={event => { setQuery(event.target.value); setActive(-1); }}
+        onKeyDown={event => {
+          if (!matches.length) return;
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const last = matches.length - 1;
+            const index = event.key === "ArrowDown" ? (active >= last ? 0 : active + 1) : (active <= 0 ? last : active - 1);
+            setActive(index);
+            document.getElementById(`${resultId}-${index}`)?.scrollIntoView({ block: "nearest" });
+          } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            window.open((current ?? matches[0]).url, target, openInNewTab ? "noopener,noreferrer" : undefined);
+          }
+        }}
+      />
+    </div>
+    {!matches.length && <p role="status" className="empty">No matching links.</p>}
+    <ul id={resultId} role="listbox" aria-label="Matching links" hidden={!matches.length} className="search-results">
+      {matches.map((link, index) => <li key={link.id} role="presentation">
+        <a id={`${resultId}-${index}`} role="option" aria-selected={active === index} tabIndex={-1}
+          className={active === index ? "highlight" : ""} href={link.url} target={target} rel="noopener noreferrer">
+          <span><strong>{link.title}</strong><small>{link.domain}</small></span><ArrowUpRight size={18} aria-hidden="true" />
+        </a>
+      </li>)}
+    </ul>
   </div>;
 }
