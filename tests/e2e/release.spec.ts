@@ -9,6 +9,15 @@ function section(page: Page, name: string) {
 }
 
 test("quick save, collection tools, filtering, favorites and trash", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("klip-dashboard-v1", JSON.stringify({
+      collections: [
+        { id: "unsorted", name: "Unsorted", style: "unsorted" },
+        { id: "coding", name: "Coding Tutorials", style: "coding" },
+      ],
+      links: [{ id: "fixture-react", url: "https://react.dev/learn", title: "React: Learn the Fundamentals", domain: "react.dev", collection: "coding", createdAt: "2026-12-08T00:00:00.000Z" }],
+    }));
+  });
   await page.goto("/");
   await page.getByRole("textbox", { name: "Link to save" }).fill("bad URL");
   await button(page, "Add link from URL").click();
@@ -119,6 +128,13 @@ test("short mobile dialogs scroll while close and navigation stay usable", async
 
 test("clipboard denial leaves the URL available for manual copy", async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem("klip-dashboard-v1", JSON.stringify({
+      collections: [
+        { id: "unsorted", name: "Unsorted", style: "unsorted" },
+        { id: "coding", name: "Coding Tutorials", style: "coding" },
+      ],
+      links: [{ id: "fixture-react", url: "https://react.dev/learn", title: "React: Learn the Fundamentals", domain: "react.dev", collection: "coding", createdAt: "2026-12-08T00:00:00.000Z" }],
+    }));
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: () => Promise.reject(new Error("Clipboard permission denied")) },
     });
