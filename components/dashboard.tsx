@@ -1,17 +1,23 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
+import { useWorkspace } from "./use-workspace";
 import { ArrowLeft, ArrowRight, Clipboard, Link2, Paperclip, Plus } from "lucide-react";
 import { AppShell, navigation, type View } from "./app-shell";
 import { BookmarkList, CollectionGrid } from "./cards";
 import { CollectionForm, LinkForm, Modal, SearchLinks } from "./dialogs";
 import { layouts, LinkDetails, Settings } from "./library-controls";
-import { defaultPreferences, initialWorkspace, matchesLink, parseLink, progressLabels, readWorkspace, writeWorkspace, type Layout, type Workspace } from "./workspace";
+import { defaultPreferences, matchesLink, parseLink, progressLabels, type Layout, type Workspace } from "./workspace";
 
 type Overlay = "link" | "collection" | "search" | "details" | "confirm" | "folder-delete";
 
-export function Dashboard() {
-  const [workspace, setWorkspace] = useState(initialWorkspace);
+export function Dashboard({ cloudUser, onSignIn, onSignOut }: {
+  cloudUser?: User;
+  onSignIn?: () => void;
+  onSignOut?: () => Promise<void>;
+}) {
+  const { workspace, commit, loadState, saving, conflict, reload, importable } = useWorkspace(cloudUser?.id);
   const [view, setView] = useState<View>("home");
   const [folderId, setFolderId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
@@ -29,7 +35,6 @@ export function Dashboard() {
   const [quickError, setQuickError] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => { setWorkspace(readWorkspace()); }, []);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 3200);
@@ -46,10 +51,6 @@ export function Dashboard() {
     return () => window.removeEventListener("keydown", shortcut);
   }, [overlay]);
 
-  function commit(updated: Workspace) {
-    writeWorkspace(updated);
-    setWorkspace(updated);
-  }
   function go(next: View) {
     setView(next);
     setFolderId(null);
@@ -89,11 +90,11 @@ export function Dashboard() {
     }
     document.getElementById("quick-url")?.focus();
   }
-  function favorite(id: string) {
+  async function favorite(id: string) {
     try {
-      commit({ ...workspace, links: workspace.links.map(link => link.id === id ? { ...link, favorite: !link.favorite } : link) });
-    } catch {
-      setNotice("Could not save changes to this browser.");
+      await commit({ ...workspace, links: workspace.links.map(link => link.id === id ? { ...link, favorite: !link.favorite } : link) });
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save changes.");
     }
   }
 
@@ -122,14 +123,14 @@ export function Dashboard() {
   const visibleLinks = view === "home" ? matchingLinks.slice(0, 3) : view === "recent" ? matchingLinks.slice(0, 25) : matchingLinks;
   const visibleSelection = selection.filter(id => visibleLinks.some(link => link.id === id));
 
-  function save(updated: Workspace, message: string) {
+  async function save(updated: Workspace, message: string) {
     try {
-      commit(updated);
+      await commit(updated);
       setNotice(message);
       setOverlay(null);
       return true;
-    } catch {
-      setNotice("Could not save changes to this browser.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save changes.");
       return false;
     }
   }
@@ -148,7 +149,7 @@ export function Dashboard() {
     save({ ...workspace, links: links.map(link => link.id === linkId ? { ...link, ...changes } : link) }, message);
   }
 
-  function deleteCollection() {
+  async function deleteCollection() {
     if (!selectedFolder || selectedFolder.id === "unsorted") return;
     const deletedAt = new Date().toISOString();
     const updated = {
@@ -160,10 +161,33 @@ export function Dashboard() {
         ? { ...link, collection: "unsorted", deletedAt: link.deletedAt ?? (folderDeleteMode === "trash" ? deletedAt : undefined) }
         : link),
     };
-    if (save(updated, "Collection removed.")) go("collections");
+    if (await save(updated, "Collection removed.")) go("collections");
   }
 
-  return <AppShell view={view} go={go} onAdd={() => add()} onSearch={() => setOverlay("search")} onProfile={() => go("settings")}>
+  if (loadState !== "ready") return <main className="content auth-page">
+    <section className="settings-form auth-panel">
+      <h1>Cloud workspace</h1>
+      {loadState === "loading" ? <p role="status">Loading your workspace…</p> : <>
+        <p className="error" role="alert">Could not load your workspace.</p>
+        <div className="action-group">
+          <button className="button primary" onClick={reload}>Try again</button>
+          <button className="button" onClick={() => onSignOut?.().catch(() => setNotice("Could not sign out."))}>Sign out</button>
+        </div>
+        {notice && <p role="alert">{notice}</p>}
+      </>}
+    </section>
+  </main>;
+
+  return <AppShell cloud={Boolean(cloudUser)} view={view} go={go} onAdd={() => add()} onSearch={() => setOverlay("search")} onProfile={() => go("settings")}>
+    {saving && <p className="cloud-controls" role="status">Saving to cloud…</p>}
+    {conflict && <div className="cloud-controls">
+      <p role="alert">This workspace changed on another device.</p>
+      <button className="button" onClick={() => { setOverlay(null); go("home"); reload(); }}>Reload cloud workspace</button>
+    </div>}
+    {cloudUser && importable && view === "home" && <section className="cloud-controls" aria-label="Browser data">
+      <p>Start with this device’s existing links and collections, or build a new workspace.</p>
+      <button className="button" disabled={saving || conflict} onClick={() => save(importable, "Browser workspace copied to your account.")}>Copy browser workspace</button>
+    </section>}
     {view === "home" ? (
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-art" aria-hidden="true"><i></i><i></i><Paperclip size={108} strokeWidth={1.7} /></div>
@@ -199,7 +223,18 @@ export function Dashboard() {
     </div>}
 
     {view !== "home" && !selectedFolder && <label className="mobile-sections">Workspace section<select value={view} onChange={event => go(event.target.value as View)}>{navigation.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>}
-    {view === "settings" && <Settings preferences={preferences} collections={collections} save={updated => save({ ...workspace, preferences: updated }, "Preferences saved.")} />}
+    {view === "settings" && <>
+      <Settings cloud={Boolean(cloudUser)} preferences={preferences} collections={collections} save={updated => save({ ...workspace, preferences: updated }, "Preferences saved.")} />
+      <section className="cloud-controls" aria-label="Account">
+        {cloudUser ? <>
+          <p>Signed in as <strong>{cloudUser.email}</strong></p>
+          <div className="action-group">
+            <button className="button" disabled={saving} onClick={reload}>Refresh from cloud</button>
+            <button className="button" disabled={saving} onClick={() => onSignOut?.().catch(() => setNotice("Could not sign out."))}>Sign out</button>
+          </div>
+        </> : onSignIn && <button className="button primary" onClick={onSignIn}>Sign in to sync</button>}
+      </section>
+    </>}
 
     {(showFolders || childFolders.length > 0) && <section className="dashboard-section" aria-label={showFolders ? "My collections" : "Subfolders"}>
       {view === "home" && <div className="section-heading"><h2>My Collections</h2><button className="button" onClick={newCollection}><Plus size={17} /> New collection</button></div>}
@@ -228,8 +263,8 @@ export function Dashboard() {
         {visibleLinks.map(link => <label className="check" key={link.id}><input type="checkbox" checked={selection.includes(link.id)} onChange={event => setSelection(event.target.checked ? [...selection, link.id] : selection.filter(id => id !== link.id))} /> {link.title}</label>)}
         <div className="action-group">
           <select aria-label="Destination collection" value={destination} onChange={event => setDestination(event.target.value)}>{collections.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>
-          <button className="button primary" disabled={!visibleSelection.length} onClick={() => {
-            if (save({ ...workspace, links: links.map(link => visibleSelection.includes(link.id) ? { ...link, collection: destination } : link) }, `${visibleSelection.length} links moved.`)) {
+          <button className="button primary" disabled={!visibleSelection.length} onClick={async () => {
+            if (await save({ ...workspace, links: links.map(link => visibleSelection.includes(link.id) ? { ...link, collection: destination } : link) }, `${visibleSelection.length} links moved.`)) {
               setSelection([]);
               setBulk(false);
             }
@@ -238,15 +273,15 @@ export function Dashboard() {
       </div> : <BookmarkList links={visibleLinks} collections={collections} onFavorite={favorite} onDetails={details} layout={view === "home" ? "list" : preferences.layout} openInNewTab={preferences.openInNewTab} />}
     </section>}
 
-    {overlay === "link" && <Modal title={selectedLink ? "Edit link" : "Save a link"} onClose={() => setOverlay(null)}><LinkForm initialUrl={draft} collection={selectedFolder?.id ?? preferences.defaultCollection} collections={collections} links={links} bookmark={selectedLink} onSave={bookmark => {
-      commit({ ...workspace, links: selectedLink ? links.map(link => link.id === bookmark.id ? bookmark : link) : [bookmark, ...links] });
+    {overlay === "link" && <Modal title={selectedLink ? "Edit link" : "Save a link"} onClose={() => setOverlay(null)}><LinkForm initialUrl={draft} collection={selectedFolder?.id ?? preferences.defaultCollection} collections={collections} links={links} bookmark={selectedLink} onSave={async bookmark => {
+      await commit({ ...workspace, links: selectedLink ? links.map(link => link.id === bookmark.id ? bookmark : link) : [bookmark, ...links] });
       setQuickUrl("");
       setQuickError("");
       setOverlay(null);
       setNotice(selectedLink ? "Link updated." : "Link saved.");
     }} /></Modal>}
-    {overlay === "collection" && <Modal title={editingFolder ? "Edit collection" : "New collection"} onClose={() => setOverlay(null)}><CollectionForm collections={collections} existing={editingFolder ? selectedFolder : undefined} initialParent={selectedFolder?.id} onSave={collection => {
-      commit({ ...workspace, collections: editingFolder ? collections.map(item => item.id === collection.id ? collection : item) : [...collections, collection] });
+    {overlay === "collection" && <Modal title={editingFolder ? "Edit collection" : "New collection"} onClose={() => setOverlay(null)}><CollectionForm collections={collections} existing={editingFolder ? selectedFolder : undefined} initialParent={selectedFolder?.id} onSave={async collection => {
+      await commit({ ...workspace, collections: editingFolder ? collections.map(item => item.id === collection.id ? collection : item) : [...collections, collection] });
       setOverlay(null);
       setNotice(editingFolder ? "Collection updated." : "Collection created.");
     }} /></Modal>}

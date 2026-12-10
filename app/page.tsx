@@ -1,5 +1,5 @@
-import { Dashboard } from "../components/dashboard";
+import { CloudAccount } from "../components/cloud-account";
 
 export default function Home() {
-  return <Dashboard />;
+  return <CloudAccount />;
 }

@@ -16,6 +16,7 @@ export const navigation = [
 ] as const;
 
 type Props = {
+  cloud: boolean;
   view: View;
   go: (view: View) => void;
   onAdd: () => void;
@@ -24,7 +25,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function AppShell({ view, go, onAdd, onSearch, onProfile, children }: Props) {
+export function AppShell({ cloud, view, go, onAdd, onSearch, onProfile, children }: Props) {
   const brand = <button className="brand" onClick={() => go("home")} aria-label="Klip home"><span><Paperclip size={24} /></span>Klip.</button>;
   return (
     <div className="shell">
@@ -37,7 +38,7 @@ export function AppShell({ view, go, onAdd, onSearch, onProfile, children }: Pro
           </button>
         ))}</nav>
         <button className="workspace-profile" onClick={onProfile}>
-          <span className="avatar"><UserRound size={18} /></span><span><strong>Personal workspace</strong><small>Local storage</small></span>
+          <span className="avatar"><UserRound size={18} /></span><span><strong>Personal workspace</strong><small>{cloud ? "Cloud storage" : "Local storage"}</small></span>
         </button>
       </aside>
       <div className="workspace">

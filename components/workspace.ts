@@ -40,13 +40,17 @@ export const initialWorkspace: Workspace = {
 
 const storageKey = "klip-dashboard-v1";
 
-export function readWorkspace(): Workspace {
+export function readSavedWorkspace(): Workspace | null {
   try {
     const stored = localStorage.getItem(storageKey);
-    return stored ? JSON.parse(stored) : initialWorkspace;
+    return stored ? JSON.parse(stored) : null;
   } catch {
-    return initialWorkspace;
+    return null;
   }
+}
+
+export function readWorkspace(): Workspace {
+  return readSavedWorkspace() ?? initialWorkspace;
 }
 
 export function writeWorkspace(workspace: Workspace) {

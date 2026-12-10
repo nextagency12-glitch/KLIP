@@ -208,3 +208,11 @@ small { color: var(--muted); }
 }
 .bookmark-folder { max-width: 27%; overflow: hidden; text-overflow: ellipsis; }
 .layout-grid .bookmark-folder { max-width: 100%; }
+
+.auth-page { min-height: 100dvh; display: grid; place-items: center; }
+.auth-panel { width: min(100%, 440px); padding: 24px; box-shadow: 4px 5px 0 var(--ink); }
+.auth-panel h1 { font-size: 34px; letter-spacing: -.055em; line-height: 1.1; margin-bottom: 16px; }
+.auth-panel .action-group { margin: 16px 0 0; }
+.auth-panel .action-group .text-button { white-space: normal; text-align: left; }
+.cloud-controls { margin: 16px 0; }
+.cloud-controls p { margin-bottom: 8px; overflow-wrap: anywhere; }

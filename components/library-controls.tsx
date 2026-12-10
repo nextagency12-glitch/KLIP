@@ -34,10 +34,11 @@ export function LinkDetails({ link, collection, openInNewTab, edit, copy, archiv
   </div>;
 }
 
-export function Settings({ preferences, collections, save }: {
+export function Settings({ cloud, preferences, collections, save }: {
+  cloud: boolean;
   preferences: Preferences;
   collections: Collection[];
-  save: (preferences: Preferences) => boolean;
+  save: (preferences: Preferences) => Promise<boolean>;
 }) {
   const [current, setCurrent] = useState(preferences);
   function submit(event: FormEvent) {
@@ -45,7 +46,7 @@ export function Settings({ preferences, collections, save }: {
     save(current);
   }
   return <form className="dialog-form settings-form" onSubmit={submit}>
-    <p>Links, collections, and preferences are stored in this browser.</p>
+    <p>{cloud ? "Links, collections, and preferences are stored in your cloud account." : "Links, collections, and preferences are stored in this browser."}</p>
     <label htmlFor="settings-folder">Default collection</label>
     <select id="settings-folder" value={current.defaultCollection} onChange={event => setCurrent({ ...current, defaultCollection: event.target.value })}>
       {collections.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}

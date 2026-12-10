@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ArrowUpRight, Link2, Search, X } from "lucide-react";
 import { folderStyles, descendants, matchesLink, normalizedUrl, parseLink, progressLabels, type Bookmark, type Collection, type FolderStyle, type Progress } from "./workspace";
 import { folderIcons } from "./cards";
+import { getYouTubeVideoId } from "./youtube";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -24,7 +25,7 @@ export function LinkForm({ initialUrl, collection, collections, links, bookmark,
   collections: Collection[];
   links: Bookmark[];
   bookmark?: Bookmark;
-  onSave: (bookmark: Bookmark) => void;
+  onSave: (bookmark: Bookmark) => Promise<void>;
 }) {
   const [raw, setRaw] = useState(bookmark?.url ?? initialUrl);
   const [title, setTitle] = useState(bookmark?.title ?? "");
@@ -33,26 +34,49 @@ export function LinkForm({ initialUrl, collection, collections, links, bookmark,
   const [progress, setProgress] = useState<Progress>(bookmark?.progress ?? "explore");
   const [target, setTarget] = useState(bookmark?.collection ?? collection);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [allowCopy, setAllowCopy] = useState(false);
+  const [metadata, setMetadata] = useState<{ video: string; title: string }>();
+  const video = !bookmark ? getYouTubeVideoId(raw.trim()) : undefined;
+  const suggestedTitle = metadata?.video === video ? metadata?.title : undefined;
+  useEffect(() => {
+    if (!video) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/metadata?video=${encodeURIComponent(video)}`, { signal: controller.signal });
+        if (response.status !== 200) return;
+        const result = await response.json();
+        if (typeof result.title === "string" && !controller.signal.aborted) setMetadata({ video, title: result.title });
+      } catch {
+        // A title can always be entered manually.
+      }
+    }, 350);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [video]);
   let parsed: ReturnType<typeof parseLink> | undefined;
   try { parsed = parseLink(raw); } catch { /* The submit handler displays the validation message. */ }
   const duplicate = parsed && links.find(link => !link.deletedAt && link.id !== bookmark?.id && normalizedUrl(link.url) === normalizedUrl(parsed.url) && (!bookmark || normalizedUrl(bookmark.url) !== normalizedUrl(parsed.url)));
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     if (!parsed) {
       setError("Enter a valid link that starts with http:// or https://.");
       return;
     }
     if (duplicate && !allowCopy) return;
+    setBusy(true);
     try {
-      onSave({
-        ...bookmark, ...parsed, id: bookmark?.id ?? crypto.randomUUID(), title: title.trim() || parsed.domain,
+      await onSave({
+        ...bookmark, ...parsed, id: bookmark?.id ?? crypto.randomUUID(), title: title.trim() || suggestedTitle || parsed.domain,
         collection: target, createdAt: bookmark?.createdAt ?? new Date().toISOString(), notes: notes.trim(),
         tags: [...new Set(tags.split(",").map(tag => tag.trim().toLowerCase()).filter(Boolean))], progress,
       });
-    } catch {
-      setError("Could not save to this browser. Check that local storage is available.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not save changes.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -65,7 +89,7 @@ export function LinkForm({ initialUrl, collection, collections, links, bookmark,
       <label><input type="checkbox" checked={allowCopy} onChange={event => setAllowCopy(event.target.checked)} /> Save a copy</label>
     </div>}
     <label htmlFor="save-title">Title <small>(optional)</small></label>
-    <input id="save-title" autoFocus={Boolean(initialUrl)} value={title} onChange={event => setTitle(event.target.value)} placeholder={parsed?.domain ?? "Give this link a name"} maxLength={160} />
+    <input id="save-title" autoFocus={Boolean(initialUrl)} value={title} onChange={event => setTitle(event.target.value)} placeholder={suggestedTitle ?? parsed?.domain ?? "Give this link a name"} maxLength={160} />
     <label htmlFor="save-collection">Collection</label>
     <select id="save-collection" value={target} onChange={event => setTarget(event.target.value)}>{collections.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
     <label htmlFor="save-tags">Tags <small>(comma separated)</small></label>
@@ -75,26 +99,31 @@ export function LinkForm({ initialUrl, collection, collections, links, bookmark,
     <label htmlFor="save-notes">Notes</label>
     <textarea id="save-notes" maxLength={4000} rows={3} value={notes} onChange={event => setNotes(event.target.value)} />
     {error && <p className="error" role="alert">{error}</p>}
-    <button className="button primary form-action" disabled={Boolean(duplicate) && !allowCopy}><Link2 size={18} /> {bookmark ? "Save changes" : "Save link"}</button>
+    <button className="button primary form-action" disabled={busy || (Boolean(duplicate) && !allowCopy)}><Link2 size={18} /> {bookmark ? "Save changes" : "Save link"}</button>
   </form>;
 }
 
-export function CollectionForm({ collections, existing, initialParent, onSave }: { collections: Collection[]; existing?: Collection; initialParent?: string; onSave: (collection: Collection) => void }) {
+export function CollectionForm({ collections, existing, initialParent, onSave }: { collections: Collection[]; existing?: Collection; initialParent?: string; onSave: (collection: Collection) => Promise<void> }) {
   const [name, setName] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [parent, setParent] = useState(existing?.parent ?? initialParent ?? "");
   const blockedParents = existing ? descendants(collections, existing.id) : new Set<string>();
   const [style, setStyle] = useState<FolderStyle>(existing?.style ?? "coding");
   const [error, setError] = useState("");
-  function submit(event: FormEvent) {
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     const trimmedName = name.trim();
     if (!trimmedName) return setError("Enter a collection name.");
     if (collections.some(item => item.id !== existing?.id && item.name.toLowerCase() === trimmedName.toLowerCase())) return setError("A collection already uses that name.");
+    setBusy(true);
     try {
-      onSave({ ...existing, id: existing?.id ?? crypto.randomUUID(), name: trimmedName, style, description: description.trim(), parent: parent || undefined });
-    } catch {
-      setError("Could not save to this browser. Check that local storage is available.");
+      await onSave({ ...existing, id: existing?.id ?? crypto.randomUUID(), name: trimmedName, style, description: description.trim(), parent: parent || undefined });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not save changes.");
+    } finally {
+      setBusy(false);
     }
   }
   return <form className="dialog-form" onSubmit={submit}>
@@ -114,7 +143,7 @@ export function CollectionForm({ collections, existing, initialParent, onSave }:
       return <button key={id} type="button" className="color-option" style={{ background: value.color }} aria-label={value.label} aria-pressed={style === key} onClick={() => setStyle(key)}><Icon size={21} /></button>;
     })}</fieldset>
     {error && <p className="error" role="alert">{error}</p>}
-    <button className="button primary form-action">{existing ? "Save changes" : "Create collection"}</button>
+    <button className="button primary form-action" disabled={busy}>{existing ? "Save changes" : "Create collection"}</button>
   </form>;
 }
 
